@@ -1,0 +1,257 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Gender {
+  male
+  female
+
+  @@map("gender")
+}
+
+enum CefrLevel {
+  a1
+  a2
+  b1
+  b2
+  c1
+  c2
+
+  @@map("cefrLevel")
+}
+
+model User {
+  id           Int              @id @default(autoincrement())
+  username     String           @unique @db.VarChar(64)
+  firstName    String           @map("first_name") @db.VarChar(32)
+  lastName     String           @map("last_name") @db.VarChar(32)
+  profileImage String?          @map("profile_image") @db.VarChar(256)
+  gender       Gender
+  birthDate    DateTime         @map("birth_date") @db.Date
+  password     String           @db.VarChar(128)
+  phoneNumber  String           @map("phone_number") @db.VarChar(32)
+  roles        UserRole[]
+  permissions  UserPermission[]
+
+  @@map("users")
+}
+
+model Role {
+  id          Int              @id @default(autoincrement())
+  title       String           @unique @db.VarChar(128)
+  description String?          @db.VarChar(255)
+  users       UserRole[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          Int              @id @default(autoincrement())
+  resource    String           @db.VarChar(32)
+  action      String           @db.VarChar(32)
+  description String?          @db.VarChar(255)
+  roles       RolePermission[]
+  users       UserPermission[]
+
+  @@unique([resource, action])
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       Int        @map("role_id")
+  permissionId Int        @map("permission_id")
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserPermission {
+  userId       Int        @map("user_id")
+  permissionId Int        @map("permission_id")
+  isAllowed    Boolean    @map("is_allowed")
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, permissionId])
+  @@map("user_permissions")
+}
+
+model UserRole {
+  userId Int  @map("user_id")
+  roleId Int  @map("role_id")
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model Language {
+  id                      Int                     @id @default(autoincrement())
+  title                   String                  @unique @db.VarChar(64)
+  nativeTitle             String                  @unique @map("native_title") @db.VarChar(64)
+  shortCode               String                  @unique @map("short_code") @db.VarChar(8)
+  isRtl                   Boolean                 @default(false) @map("is_rtl")
+  partsOfSpeech           PartOfSpeech[]
+  pronunciationCategories PronunciationCategory[]
+  propertyCategories      PropertyCategory[]
+  sourceDictionaries      Dictionary[]            @relation("SourceLanguage")
+  targetDictionaries      Dictionary[]            @relation("TargetLanguage")
+
+  @@map("languages")
+}
+
+model PartOfSpeech {
+  id                 Int                   @id @default(autoincrement())
+  languageId         Int                   @map("language_id")
+  title              String                @db.VarChar(64)
+  shortTitle         String?               @map("short_title") @db.VarChar(16)
+  description        String?               @db.Text
+  position           Int                   @default(1)
+  language           Language              @relation(fields: [languageId], references: [id], onDelete: Cascade)
+  words              Word[]
+  propertyCategories PosPropertyCategory[]
+
+  @@unique([languageId, title])
+  @@map("parts_of_speech")
+}
+
+model PropertyCategory {
+  id                  Int                   @id @default(autoincrement())
+  languageId          Int                   @map("language_id")
+  title               String                @db.VarChar(64)
+  description         String?               @db.Text
+  isMutuallyExclusive Boolean               @default(false) @map("is_mutually_exclusive")
+  position            Int                   @default(1)
+  language            Language              @relation(fields: [languageId], references: [id], onDelete: Cascade)
+  properties          Property[]
+  partsOfSpeech       PosPropertyCategory[]
+
+  @@unique([languageId, title])
+  @@map("property_categories")
+}
+
+model PosPropertyCategory {
+  partOfSpeechId     Int              @map("part_of_speech_id")
+  propertyCategoryId Int              @map("property_category_id")
+  partOfSpeech       PartOfSpeech     @relation(fields: [partOfSpeechId], references: [id], onDelete: Cascade)
+  propertyCategory   PropertyCategory @relation(fields: [propertyCategoryId], references: [id], onDelete: Cascade)
+
+  @@id([partOfSpeechId, propertyCategoryId])
+  @@map("pos_property_categories")
+}
+
+model Property {
+  id          Int               @id @default(autoincrement())
+  categoryId  Int               @map("category_id")
+  value       String            @db.VarChar(64)
+  description String?           @db.Text
+  position    Int               @default(1)
+  category    PropertyCategory  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  meanings    MeaningProperty[]
+
+  @@map("properties")
+}
+
+model Dictionary {
+  id               Int      @id @default(autoincrement())
+  title            String   @db.VarChar(128)
+  description      String?  @db.VarChar(255)
+  sourceLanguageId Int      @map("source_language_id")
+  targetLanguageId Int      @map("target_language_id")
+  wordCount        Int      @default(0) @map("word_count")
+  isActive         Boolean  @default(false) @map("is_active")
+  sourceLanguage   Language @relation("SourceLanguage", fields: [sourceLanguageId], references: [id])
+  targetLanguage   Language @relation("TargetLanguage", fields: [targetLanguageId], references: [id])
+  words            Word[]
+
+  @@map("dictionaries")
+}
+
+model Word {
+  id              Int             @id @default(autoincrement())
+  dictionaryId    Int             @map("dictionary_id")
+  partOfSpeechId  Int             @map("part_of_speech_id")
+  value           String          @db.VarChar(128)
+  normalizedValue String          @map("normalized_value") @db.VarChar(128)
+  dictionary      Dictionary      @relation(fields: [dictionaryId], references: [id], onDelete: Cascade)
+  partOfSpeech    PartOfSpeech    @relation(fields: [partOfSpeechId], references: [id])
+  pronunciations  Pronunciation[]
+  meanings        Meaning[]
+
+  @@map("words")
+}
+
+model Meaning {
+  id              Int               @id @default(autoincrement())
+  wordId          Int               @map("word_id")
+  shortValue      String?           @map("short_value") @db.VarChar(128)
+  value           String            @db.Text
+  normalizedValue String?           @map("normalized_value") @db.Text
+  notes           String?           @db.Text
+  cefrLevel       CefrLevel?        @map("cefr_level")
+  position        Int               @default(1)
+  word            Word              @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  examples        Example[]
+  properties      MeaningProperty[]
+
+  @@map("meanings")
+}
+
+model MeaningProperty {
+  meaningId  Int      @map("meaning_id")
+  propertyId Int      @map("property_id")
+  meaning    Meaning  @relation(fields: [meaningId], references: [id], onDelete: Cascade)
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@id([meaningId, propertyId])
+  @@map("meaning_properties")
+}
+
+model Example {
+  id        Int     @id @default(autoincrement())
+  meaningId Int     @map("meaning_id")
+  value     String  @db.Text
+  usage     String  @db.VarChar(255)
+  meaning   Meaning @relation(fields: [meaningId], references: [id], onDelete: Cascade)
+
+  @@map("examples")
+}
+
+model PronunciationCategory {
+  id             Int             @id @default(autoincrement())
+  languageId     Int             @map("language_id")
+  title          String          @db.VarChar(128)
+  description    String?         @db.VarChar(255)
+  position       Int             @default(1)
+  language       Language        @relation(fields: [languageId], references: [id], onDelete: Cascade)
+  pronunciations Pronunciation[]
+
+  @@unique([languageId, title])
+  @@map("pronunciation_categories")
+}
+
+model Pronunciation {
+  id         Int                   @id @default(autoincrement())
+  wordId     Int                   @map("word_id")
+  categoryId Int                   @map("category_id")
+  value      String                @db.VarChar(128)
+  audio      String?               @db.VarChar(256)
+  word       Word                  @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  category   PronunciationCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@map("pronunciations")
+}
